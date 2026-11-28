@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E1833"/>
+      <stop offset="100%" stop-color="#0F0D18"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#9C6BFF"/>
+      <stop offset="100%" stop-color="#673AB7"/>
+    </linearGradient>
+    <linearGradient id="cup" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#342C4F"/>
+      <stop offset="100%" stop-color="#1A1629"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="232" height="232" rx="48" fill="url(#bg)" stroke="#673AB7" stroke-width="4" stroke-opacity="0.55"/>
+  <!-- Headband -->
+  <path d="M56 142 C56 68, 200 68, 200 142" fill="none" stroke="url(#accent)" stroke-width="18" stroke-linecap="round"/>
+  <path d="M66 138 C66 80, 190 80, 190 138" fill="none" stroke="#241E3A" stroke-width="8" stroke-linecap="round"/>
+  <!-- Left earcup -->
+  <rect x="40" y="126" width="34" height="68" rx="14" fill="url(#cup)" stroke="url(#accent)" stroke-width="3.5"/>
+  <rect x="68" y="134" width="12" height="52" rx="6" fill="#4A3D72"/>
+  <line x1="57" y1="142" x2="57" y2="178" stroke="#9C6BFF" stroke-width="4" stroke-linecap="round"/>
+  <!-- Right earcup -->
+  <rect x="182" y="126" width="34" height="68" rx="14" fill="url(#cup)" stroke="url(#accent)" stroke-width="3.5"/>
+  <rect x="176" y="134" width="12" height="52" rx="6" fill="#4A3D72"/>
+  <line x1="199" y1="142" x2="199" y2="178" stroke="#9C6BFF" stroke-width="4" stroke-linecap="round"/>
+  <!-- Boom Mic -->
+  <path d="M56 188 C58 214, 92 222, 126 216" fill="none" stroke="#8E6BFF" stroke-width="6" stroke-linecap="round"/>
+  <ellipse cx="132" cy="215" rx="12" ry="7" fill="url(#accent)"/>
+  <!-- Sound wave accent in center -->
+  <g stroke="#9C6BFF" stroke-width="5" stroke-linecap="round" opacity="0.9">
+    <line x1="104" y1="150" x2="104" y2="170"/>
+    <line x1="116" y1="138" x2="116" y2="182"/>
+    <line x1="128" y1="128" x2="128" y2="192"/>
+    <line x1="140" y1="140" x2="140" y2="180"/>
+    <line x1="152" y1="152" x2="152" y2="168"/>
+  </g>
+</svg>

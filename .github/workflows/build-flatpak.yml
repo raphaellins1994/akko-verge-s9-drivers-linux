@@ -1,0 +1,40 @@
+name: Build & Test Flatpak
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile C LADSPA DSP plugin
+        run: gcc -O3 -shared -fPIC -Wall -Wextra -o dsp/akko_s9_dsp.so dsp/akko_dsp.c -lm
+      - name: Run protocol & preset unit tests
+        run: PYTHONPATH=src python3 -m unittest discover -s tests -v
+
+  flatpak:
+    needs: test
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-50
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Flatpak bundle
+        uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          bundle: akko-verge-s9-studio-x86_64.flatpak
+          manifest-path: flatpak/io.github.raphaellins1994.AkkoVergeS9.yml
+          cache-key: flatpak-builder-${{ github.sha }}
+      - name: Upload Flatpak artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: akko-verge-s9-studio-flatpak
+          path: akko-verge-s9-studio-x86_64.flatpak

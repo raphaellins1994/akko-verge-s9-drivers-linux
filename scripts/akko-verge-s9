@@ -1,0 +1,13 @@
+#!/usr/bin/env python3
+import os
+import sys
+
+# Ensure installed Flatpak or local paths are importable
+for p in ("/app/lib/python", os.path.join(os.path.dirname(__file__), "..", "src")):
+    if os.path.isdir(p) and p not in sys.path:
+        sys.path.insert(0, p)
+
+from akko_s9.gui.app import main
+
+if __name__ == "__main__":
+    raise SystemExit(main())

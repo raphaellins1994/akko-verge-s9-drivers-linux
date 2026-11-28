@@ -1,0 +1,41 @@
+app-id: io.github.raphaellins1994.AkkoVergeS9
+runtime: org.gnome.Platform
+runtime-version: '50'
+sdk: org.gnome.Sdk
+command: akko-verge-s9
+
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio
+  - --filesystem=xdg-run/pipewire-0
+  - --filesystem=xdg-config/autostart:create
+  - --device=all
+  - --env=LADSPA_PATH=/app/lib/ladspa
+  - --env=PYTHONPATH=/app/lib/python
+
+modules:
+  - name: akko-verge-s9-dsp
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/lib/ladspa
+      - gcc -O3 -shared -fPIC -Wall -Wextra -o /app/lib/ladspa/akko_s9_dsp.so dsp/akko_dsp.c -lm
+    sources:
+      - type: dir
+        path: ..
+
+  - name: akko-verge-s9-app
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/bin /app/lib/python /app/share/applications /app/share/metainfo /app/share/icons/hicolor/scalable/apps /app/share/akko-verge-s9
+      - cp -r src/akko_s9 /app/lib/python/
+      - install -Dm755 scripts/akko-verge-s9 /app/bin/akko-verge-s9
+      - install -Dm755 scripts/akko-s9-cli /app/bin/akko-s9-cli
+      - install -Dm644 data/io.github.raphaellins1994.AkkoVergeS9.desktop /app/share/applications/io.github.raphaellins1994.AkkoVergeS9.desktop
+      - install -Dm644 data/io.github.raphaellins1994.AkkoVergeS9.metainfo.xml /app/share/metainfo/io.github.raphaellins1994.AkkoVergeS9.metainfo.xml
+      - install -Dm644 data/icons/io.github.raphaellins1994.AkkoVergeS9.svg /app/share/icons/hicolor/scalable/apps/io.github.raphaellins1994.AkkoVergeS9.svg
+      - install -Dm644 data/99-akko-verge-s9.rules /app/share/akko-verge-s9/99-akko-verge-s9.rules
+    sources:
+      - type: dir
+        path: ..

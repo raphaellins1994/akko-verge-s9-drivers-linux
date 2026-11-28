@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "akko-verge-s9-linux"
+version = "1.0.0"
+description = "Linux driver, GTK4/Libadwaita GUI, and PipeWire real-time audio DSP suite for Akko Verge S9 / S9 Ultra headsets"
+readme = "README.md"
+license = {text = "GPL-3.0-or-later"}
+requires-python = ">=3.10"
+authors = [
+    {name = "Raphael Lins"}
+]
+keywords = ["akko", "verge-s9", "headset", "linux", "driver", "hid", "pipewire", "equalizer", "flatpak"]
+
+[project.scripts]
+akko-verge-s9 = "akko_s9.gui.app:main"
+akko-s9-cli = "akko_s9.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

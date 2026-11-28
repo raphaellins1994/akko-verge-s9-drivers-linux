@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Akko Verge S9 Studio
+GenericName=Headset Control & Audio DSP
+Comment=Linux driver, 10-band EQ, 7.1 surround, and microphone studio for Akko Verge S9 headsets
+Exec=akko-verge-s9
+Icon=io.github.raphaellins1994.AkkoVergeS9
+Terminal=false
+Categories=AudioVideo;Audio;Mixer;HardwareSettings;GTK;
+Keywords=Akko;Verge;S9;Headset;Equalizer;Surround;Microphone;Driver;PipeWire;
+StartupNotify=true
+StartupWMClass=io.github.raphaellins1994.AkkoVergeS9

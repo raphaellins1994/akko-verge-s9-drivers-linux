@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.raphaellins1994.AkkoVergeS9</id>
+  <name>Akko Verge S9 Studio</name>
+  <summary>Linux driver, hardware control, and real-time PipeWire audio DSP for Akko Verge S9 headsets</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <description>
+    <p>
+      Akko Verge S9 Studio is a native open-source Linux companion driver and audio control
+      suite for the Akko Verge S9 and S9 Ultra wireless/wired gaming headsets (USB VID 0x36EB,
+      PID 0x1087 dongle &amp; PID 0x0087 wired).
+    </p>
+    <ul>
+      <li>Live USB HID hardware telemetry: battery level, firmware version, RF MAC, QoS, auto-shutdown timer, hardware 7.1 mode, sound modes, and onboard 10-band EQ sync</li>
+      <li>Real-time PipeWire Headphone DSP: Pre-amplifier, interactive 10-band Graphic Equalizer, up to 8 Parametric Biquad Filters (LS, PK, HS, LP, HP, BP, NO), and official gaming/music presets</li>
+      <li>7.1 Virtual Surround Sound with interactive 360-degree speaker stage, acoustic environments (Studio, Cinema, Concert Hall, Arena), and channel balance</li>
+      <li>Real-time Microphone Studio: Mic PreAmp, AI/WebRTC Noise Reduction, Noise Gate with live RMS meter, Voice Modulation (Original, Female, Male, Cartoon, Robot + manual Pitch/Formant), Parametric Filters, and live Sidetone Monitoring</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.raphaellins1994.AkkoVergeS9.desktop</launchable>
+  <url type="homepage">https://github.com/raphaellins1994/akko-verge-s9-drivers-linux</url>
+  <url type="bugtracker">https://github.com/raphaellins1994/akko-verge-s9-drivers-linux/issues</url>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="1.0.0" date="2026-11-28">
+      <description>
+        <p>Initial release with full USB HID hardware protocol support, native C LADSPA PipeWire DSP engine, GTK4/Libadwaita GUI, CLI, and Flatpak packaging.</p>
+      </description>
+    </release>
+  </releases>
+</component>
