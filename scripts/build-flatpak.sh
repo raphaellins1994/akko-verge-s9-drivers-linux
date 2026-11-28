@@ -12,7 +12,7 @@ RUNTIME_VER="${RUNTIME_VER:-50}"
 ARCH="$(uname -m)"
 BUILD_DIR="${ROOT_DIR}/build/flatpak-build"
 REPO_DIR="${ROOT_DIR}/build/flatpak-repo"
-BUNDLE_OUT="${ROOT_DIR}/build/akko-verge-s9-studio-1.0.4-${ARCH}.flatpak"
+BUNDLE_OUT="${ROOT_DIR}/build/akko-verge-s9-studio-1.0.5-${ARCH}.flatpak"
 
 echo "==> Building Akko Verge S9 Studio Flatpak (${APP_ID}, GNOME ${RUNTIME_VER}, ${ARCH})"
 

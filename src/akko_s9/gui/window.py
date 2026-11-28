@@ -284,53 +284,6 @@ class AkkoMainWindow(Adw.ApplicationWindow):
         self._udev_banner.append(cmd_row)
         page.append(self._udev_banner)
 
-        # Hero Card
-        hero = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=20)
-        hero.add_css_class("akko-hero-card")
-
-        icon_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        icon_box.set_valign(Gtk.Align.CENTER)
-        self._hero_icon = Gtk.Image.new_from_icon_name("audio-headphones-symbolic")
-        self._hero_icon.set_pixel_size(72)
-        icon_box.append(self._hero_icon)
-
-        # Color variant selector (Black / Purple / Red)
-        color_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
-        color_row.set_halign(Gtk.Align.CENTER)
-        self._variant_btns: dict[str, Gtk.ToggleButton] = {}
-        for var_key, var_lbl in [("black", "Black"), ("purple", "Purple"), ("red", "Red")]:
-            tb = Gtk.ToggleButton(label=var_lbl)
-            tb.add_css_class("pill")
-            tb.connect("toggled", self._on_variant_toggled, var_key)
-            self._variant_btns[var_key] = tb
-            color_row.append(tb)
-        icon_box.append(color_row)
-        hero.append(icon_box)
-
-        info_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        info_col.set_hexpand(True)
-        info_col.set_valign(Gtk.Align.CENTER)
-
-        self._hero_title = Gtk.Label(label="Akko Verge S9 / S9 Ultra", xalign=0.0)
-        self._hero_title.add_css_class("title-1")
-        self._hero_sub = Gtk.Label(label="Scanning USB HID & PipeWire audio...", xalign=0.0)
-        self._hero_sub.add_css_class("dim-label")
-        info_col.append(self._hero_title)
-        info_col.append(self._hero_sub)
-
-        batt_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        batt_box.set_margin_top(6)
-        self._hero_batt_bar = Gtk.LevelBar.new_for_interval(0.0, 100.0)
-        self._hero_batt_bar.set_hexpand(True)
-        self._hero_batt_bar.add_css_class("akko-battery")
-        self._hero_batt_lbl = Gtk.Label(label="Battery: --%")
-        self._hero_batt_lbl.add_css_class("heading")
-        batt_box.append(self._hero_batt_bar)
-        batt_box.append(self._hero_batt_lbl)
-        info_col.append(batt_box)
-        hero.append(info_col)
-        page.append(hero)
-
         # Device Information Group
         info_grp = Adw.PreferencesGroup(title="Device Information", description="Live hardware telemetry from USB HID &amp; PipeWire")
         self._info_rows: dict[str, Adw.ActionRow] = {}
@@ -780,11 +733,6 @@ class AkkoMainWindow(Adw.ApplicationWindow):
             hw = self.config.data["hardware"]
             app = self.config.data["app"]
 
-            # Variant buttons
-            var = hw.get("color_variant", "purple")
-            for k, btn in self._variant_btns.items():
-                btn.set_active(k == var)
-
             # Hardware controls (on Settings & 7.1 Surround pages)
             sleep_min = int(hw.get("sleep_minutes", 30))
             sleep_idx = SLEEP_OPTIONS_MINUTES.index(sleep_min) if sleep_min in SLEEP_OPTIONS_MINUTES else 0
@@ -926,17 +874,13 @@ class AkkoMainWindow(Adw.ApplicationWindow):
 
         self._sb_dev_name.set_text(st.device_name if st.detected else "Akko Verge S9")
         self._sb_status_lbl.set_text(st.connection_status)
-        self._hero_title.set_text(st.device_name if st.detected else "Akko Verge S9 / S9 Ultra")
 
         # Permission banner visibility
         self._udev_banner.set_visible(st.detected and not st.accessible)
 
         if st.detected and st.accessible:
-            self._hero_sub.set_text(f"{st.connection_status}  •  Firmware {st.firmware_version}  •  {st.hidraw_path}")
             self._sb_batt_bar.set_value(st.battery_percentage)
             self._sb_batt_lbl.set_text(f"{st.battery_percentage}%")
-            self._hero_batt_bar.set_value(st.battery_percentage)
-            self._hero_batt_lbl.set_text(f"Battery: {st.battery_percentage}% ({st.battery_status})")
 
             # Sync read-back hardware states without re-triggering writes
             self._syncing_ui = True
@@ -951,15 +895,10 @@ class AkkoMainWindow(Adw.ApplicationWindow):
             finally:
                 self._syncing_ui = False
         elif st.detected and not st.accessible:
-            self._hero_sub.set_text(f"USB Detected ({st.vid}:{st.pid})  •  PipeWire Audio Ready  •  Install udev rule for HID")
             self._sb_batt_lbl.set_text("udev")
-            self._hero_batt_lbl.set_text("Battery: udev rule needed")
         else:
-            self._hero_sub.set_text("Plug in your Akko Verge S9 USB dongle or cable to enable hardware control")
             self._sb_batt_bar.set_value(0)
             self._sb_batt_lbl.set_text("--%")
-            self._hero_batt_bar.set_value(0)
-            self._hero_batt_lbl.set_text("Battery: --%")
 
         self._info_rows["status"]._val_lbl.set_text(st.connection_status)
         self._info_rows["vid_pid"]._val_lbl.set_text(f"{st.vid} : {st.pid}" if st.detected else "--")
@@ -1001,17 +940,6 @@ class AkkoMainWindow(Adw.ApplicationWindow):
         if display is not None:
             display.get_clipboard().set(UDEV_ONE_LINER)
             self.show_toast("udev install command copied to clipboard!")
-
-    def _on_variant_toggled(self, btn: Gtk.ToggleButton, var_key: str) -> None:
-        if self._syncing_ui or not btn.get_active():
-            return
-        self._syncing_ui = True
-        for k, b in self._variant_btns.items():
-            if k != var_key:
-                b.set_active(False)
-        self._syncing_ui = False
-        self.config.data["hardware"]["color_variant"] = var_key
-        self.config.save()
 
     def _run_hid_async(self, fn: Any, ok_msg: str, fail_msg: str) -> None:
         if not self._hw_status.accessible:
