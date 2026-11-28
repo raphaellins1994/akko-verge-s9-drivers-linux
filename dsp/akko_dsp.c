@@ -258,11 +258,12 @@ static const float EQ_FREQS[OUT_NUM_EQ] = {
     1000.0f, 2000.0f, 4000.0f, 8000.0f, 16000.0f
 };
 
-/* Compact Schroeder reverb for virtual 7.1 room acoustics */
+/* Multi-room Schroeder + pre-delay spatial reverb for 7.1 acoustic environments */
 #define COMB_COUNT 4
 #define AP_COUNT 2
-#define MAX_COMB_LEN 4096
-#define MAX_AP_LEN 1024
+#define MAX_COMB_LEN 8192
+#define MAX_AP_LEN 2048
+#define MAX_PREDELAY_LEN 4096
 
 typedef struct {
     float buf[MAX_COMB_LEN];
@@ -284,34 +285,103 @@ typedef struct {
     Biquad eq_r[OUT_NUM_EQ];
     Biquad filt_l[OUT_NUM_FILTERS];
     Biquad filt_r[OUT_NUM_FILTERS];
+    Biquad room_tone_l;
+    Biquad room_tone_r;
     CombFilter comb_l[COMB_COUNT];
     CombFilter comb_r[COMB_COUNT];
     AllpassFilter ap_l[AP_COUNT];
     AllpassFilter ap_r[AP_COUNT];
+    float predelay_l[MAX_PREDELAY_LEN];
+    float predelay_r[MAX_PREDELAY_LEN];
+    int pd_idx;
+    int pd_len;
+    int last_env;
 } AkkoOutputDSP;
 
-static void init_reverb(AkkoOutputDSP *d) {
-    static const int comb_delays_l[COMB_COUNT] = {1116, 1188, 1277, 1356};
-    static const int comb_delays_r[COMB_COUNT] = {1139, 1211, 1300, 1379};
-    static const int ap_delays_l[AP_COUNT] = {225, 556};
-    static const int ap_delays_r[AP_COUNT] = {248, 579};
-    double scale = d->fs / 44100.0;
+static void configure_reverb_env(AkkoOutputDSP *d, int env) {
+    /* Distinct room delay profiles (ms) for Studio, Cinema, Concert Hall, Arena */
+    static const float comb_ms[4][COMB_COUNT] = {
+        {13.5f, 16.2f, 19.1f, 22.4f},  /* 0: Studio (tight booth) */
+        {26.0f, 30.8f, 35.4f, 40.2f},  /* 1: Cinema (warm theater) */
+        {43.0f, 49.5f, 56.2f, 63.8f},  /* 2: Concert Hall (spacious hall) */
+        {64.0f, 74.5f, 85.0f, 96.5f},  /* 3: Arena (massive stadium) */
+    };
+    static const float ap_ms[4][AP_COUNT] = {
+        {4.2f,  7.8f},
+        {6.5f, 12.6f},
+        {9.4f, 17.8f},
+        {12.5f, 24.0f},
+    };
+    static const float predelay_ms[4] = {2.0f, 12.0f, 24.0f, 42.0f};
+    static const float stereo_spread_ms[4] = {0.8f, 1.5f, 2.4f, 3.6f};
+
+    if (env < 0) env = 0;
+    if (env > 3) env = 3;
+    if (d->last_env == env) return;
+    d->last_env = env;
+
     for (int i = 0; i < COMB_COUNT; i++) {
-        memset(&d->comb_l[i], 0, sizeof(CombFilter));
-        memset(&d->comb_r[i], 0, sizeof(CombFilter));
-        int ll = (int)(comb_delays_l[i] * scale);
-        int lr = (int)(comb_delays_r[i] * scale);
-        d->comb_l[i].len = ll < MAX_COMB_LEN ? ll : MAX_COMB_LEN - 1;
-        d->comb_r[i].len = lr < MAX_COMB_LEN ? lr : MAX_COMB_LEN - 1;
+        int ll = (int)(comb_ms[env][i] * 0.001 * d->fs);
+        int lr = (int)((comb_ms[env][i] + stereo_spread_ms[env]) * 0.001 * d->fs);
+        if (ll < 32) ll = 32;
+        if (lr < 32) lr = 32;
+        if (ll >= MAX_COMB_LEN) ll = MAX_COMB_LEN - 1;
+        if (lr >= MAX_COMB_LEN) lr = MAX_COMB_LEN - 1;
+        d->comb_l[i].len = ll;
+        d->comb_r[i].len = lr;
+        d->comb_l[i].idx %= ll;
+        d->comb_r[i].idx %= lr;
     }
     for (int i = 0; i < AP_COUNT; i++) {
-        memset(&d->ap_l[i], 0, sizeof(AllpassFilter));
-        memset(&d->ap_r[i], 0, sizeof(AllpassFilter));
-        int ll = (int)(ap_delays_l[i] * scale);
-        int lr = (int)(ap_delays_r[i] * scale);
-        d->ap_l[i].len = ll < MAX_AP_LEN ? ll : MAX_AP_LEN - 1;
-        d->ap_r[i].len = lr < MAX_AP_LEN ? lr : MAX_AP_LEN - 1;
+        int ll = (int)(ap_ms[env][i] * 0.001 * d->fs);
+        int lr = (int)((ap_ms[env][i] + 0.9f) * 0.001 * d->fs);
+        if (ll < 16) ll = 16;
+        if (lr < 16) lr = 16;
+        if (ll >= MAX_AP_LEN) ll = MAX_AP_LEN - 1;
+        if (lr >= MAX_AP_LEN) lr = MAX_AP_LEN - 1;
+        d->ap_l[i].len = ll;
+        d->ap_r[i].len = lr;
+        d->ap_l[i].idx %= ll;
+        d->ap_r[i].idx %= lr;
     }
+    int pd = (int)(predelay_ms[env] * 0.001 * d->fs);
+    if (pd < 1) pd = 1;
+    if (pd >= MAX_PREDELAY_LEN) pd = MAX_PREDELAY_LEN - 1;
+    d->pd_len = pd;
+    d->pd_idx %= pd;
+
+    /* Per-environment subtle acoustic coloration on wet signal */
+    if (env == 0) {
+        biquad_update(&d->room_tone_l, FT_PK, 2500.0f, 1.0f, 0.9f, d->fs);
+        biquad_update(&d->room_tone_r, FT_PK, 2500.0f, 1.0f, 0.9f, d->fs);
+    } else if (env == 1) {
+        /* Cinema: warm sub/low-mid weight */
+        biquad_update(&d->room_tone_l, FT_LS, 140.0f, 3.5f, 0.7f, d->fs);
+        biquad_update(&d->room_tone_r, FT_LS, 140.0f, 3.5f, 0.7f, d->fs);
+    } else if (env == 2) {
+        /* Concert Hall: open airy sheen */
+        biquad_update(&d->room_tone_l, FT_HS, 3200.0f, 2.5f, 0.7f, d->fs);
+        biquad_update(&d->room_tone_r, FT_HS, 3200.0f, 2.5f, 0.7f, d->fs);
+    } else {
+        /* Arena: bright echoing upper-mid projection */
+        biquad_update(&d->room_tone_l, FT_PK, 1800.0f, 3.0f, 0.8f, d->fs);
+        biquad_update(&d->room_tone_r, FT_PK, 1800.0f, 3.0f, 0.8f, d->fs);
+    }
+}
+
+static void init_reverb(AkkoOutputDSP *d) {
+    memset(d->comb_l, 0, sizeof(d->comb_l));
+    memset(d->comb_r, 0, sizeof(d->comb_r));
+    memset(d->ap_l, 0, sizeof(d->ap_l));
+    memset(d->ap_r, 0, sizeof(d->ap_r));
+    memset(d->predelay_l, 0, sizeof(d->predelay_l));
+    memset(d->predelay_r, 0, sizeof(d->predelay_r));
+    biquad_reset(&d->room_tone_l);
+    biquad_reset(&d->room_tone_r);
+    d->pd_idx = 0;
+    d->pd_len = 64;
+    d->last_env = -1;
+    configure_reverb_env(d, 1);
 }
 
 static inline float process_comb(CombFilter *c, float in, float fb, float damp) {
@@ -416,17 +486,21 @@ static void out_run(LADSPA_Handle inst, unsigned long n) {
     if (bal < -1.0f) bal = -1.0f;
     if (bal > 1.0f) bal = 1.0f;
 
-    /* Environment parameters: Studio, Cinema, Concert Hall, Arena */
-    static const float env_fb[4]   = {0.55f, 0.72f, 0.82f, 0.88f};
-    static const float env_damp[4] = {0.72f, 0.48f, 0.34f, 0.22f};
-    static const float env_wet[4]  = {0.07f, 0.17f, 0.25f, 0.32f};
-    static const float env_wid[4]  = {1.15f, 1.40f, 1.60f, 1.75f};
+    /* Distinct acoustic profiles: Studio, Cinema, Concert Hall, Arena */
+    static const float env_fb[4]   = {0.48f, 0.74f, 0.84f, 0.90f};
+    static const float env_damp[4] = {0.76f, 0.54f, 0.32f, 0.18f};
+    static const float env_wet[4]  = {0.16f, 0.34f, 0.50f, 0.66f};
+    static const float env_wid[4]  = {1.15f, 1.45f, 1.75f, 2.00f};
     if (sur_env < 0) sur_env = 0;
     if (sur_env > 3) sur_env = 3;
+    if (sur_en) {
+        configure_reverb_env(d, sur_env);
+    }
 
     float fb = env_fb[sur_env];
     float damp = env_damp[sur_env];
     float wet = env_wet[sur_env] * sur_int;
+    float dry = 1.0f - 0.12f * wet;
     float width = 1.0f + (env_wid[sur_env] - 1.0f) * sur_int;
 
     double gain_l = bal > 0.0f ? (1.0 - (double)bal) : 1.0;
@@ -451,25 +525,34 @@ static void out_run(LADSPA_Handle inst, unsigned long n) {
         }
 
         if (sur_en) {
-            /* Mid/Side widening */
+            /* Mid/Side soundstage widening */
             double mid = 0.5 * (l + r);
             double side = 0.5 * (l - r) * (double)width;
             double wl = mid + side;
             double wr = mid - side;
 
-            /* Schroeder virtual room reflections */
-            float mono_in = (float)((l + r) * 0.12);
+            /* Pre-delay line for authentic room size perception */
+            float pd_l = d->predelay_l[d->pd_idx];
+            float pd_r = d->predelay_r[d->pd_idx];
+            d->predelay_l[d->pd_idx] = (float)(l * 0.45 + r * 0.18);
+            d->predelay_r[d->pd_idx] = (float)(r * 0.45 + l * 0.18);
+            d->pd_idx++;
+            if (d->pd_idx >= d->pd_len) d->pd_idx = 0;
+
+            /* Stereo-decorrelated Schroeder room reflections */
             float rl = 0.0f, rr = 0.0f;
             for (int c = 0; c < COMB_COUNT; c++) {
-                rl += process_comb(&d->comb_l[c], mono_in, fb, damp);
-                rr += process_comb(&d->comb_r[c], mono_in, fb, damp);
+                rl += process_comb(&d->comb_l[c], pd_l, fb, damp);
+                rr += process_comb(&d->comb_r[c], pd_r, fb, damp);
             }
             for (int a = 0; a < AP_COUNT; a++) {
                 rl = process_ap(&d->ap_l[a], rl);
                 rr = process_ap(&d->ap_r[a], rr);
             }
-            l = wl * (1.0 - 0.35 * wet) + (double)(rl * wet);
-            r = wr * (1.0 - 0.35 * wet) + (double)(rr * wet);
+            double wet_l = biquad_process(&d->room_tone_l, (double)rl * 0.45);
+            double wet_r = biquad_process(&d->room_tone_r, (double)rr * 0.45);
+            l = wl * (double)dry + wet_l * (double)wet;
+            r = wr * (double)dry + wet_r * (double)wet;
         }
 
         l *= gain_l;

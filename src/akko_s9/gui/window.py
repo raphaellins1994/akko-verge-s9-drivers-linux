@@ -530,10 +530,10 @@ class AkkoMainWindow(Adw.ApplicationWindow):
         env_names = [e["name"] for e in SURROUND_ENVIRONMENTS]
         self._sur_env_row = Adw.ComboRow(
             title="Acoustic Environment",
-            subtitle="Virtual room reflection profile",
+            subtitle="Virtual room reflection profile (auto-enables Virtual Spatial Audio)",
             model=Gtk.StringList.new(env_names),
         )
-        self._sur_env_row.connect("notify::selected", self._on_surround_changed)
+        self._sur_env_row.connect("notify::selected", self._on_surround_env_changed)
         tune_grp.add(self._sur_env_row)
 
         int_row = Adw.ActionRow(title="Surround Intensity", subtitle="Strength of spatial width and room depth")
@@ -1257,6 +1257,21 @@ class AkkoMainWindow(Adw.ApplicationWindow):
             left = 100
             right = 100 - int(round(abs(bal)))
         self._bal_lbl.set_text(f"L: {left}%  R: {right}%")
+
+    def _on_surround_env_changed(self, row: Adw.ComboRow, _pspec: Any) -> None:
+        if self._syncing_ui:
+            return
+        # Automatically enable Virtual Spatial Audio & Output DSP when selecting a room profile
+        if not self._sur_virt_sw.get_active():
+            self._syncing_ui = True
+            self._sur_virt_sw.set_active(True)
+            self._syncing_ui = False
+        if not self.dsp.output_running:
+            self._out_dsp_switch.set_active(True)
+        self._on_surround_changed()
+        idx = int(row.get_selected())
+        if 0 <= idx < len(SURROUND_ENVIRONMENTS):
+            self.show_toast(f'Acoustic Environment: {SURROUND_ENVIRONMENTS[idx]["name"]}')
 
     def _on_surround_changed(self, *_args: Any) -> None:
         if self._syncing_ui:
