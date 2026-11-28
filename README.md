@@ -70,9 +70,9 @@ PipeWire Audio DSP works immediately without root permissions. To enable direct 
 Or run the one-liner directly:
 
 ```bash
-echo 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="36eb", ATTRS{idProduct}=="1087", MODE="0660", TAG+="uaccess"
-SUBSYSTEM=="hidraw", ATTRS{idVendor}=="36eb", ATTRS{idProduct}=="0087", MODE="0660", TAG+="uaccess"' \
-  | sudo tee /etc/udev/rules.d/99-akko-verge-s9.rules \
+printf 'KERNEL=="hidraw*", ATTRS{idVendor}=="36eb", ATTRS{idProduct}=="1087", MODE="0666", TAG+="uaccess"\nKERNEL=="hidraw*", ATTRS{idVendor}=="36eb", ATTRS{idProduct}=="0087", MODE="0666", TAG+="uaccess"\n' \
+  | sudo tee /etc/udev/rules.d/60-akko-verge-s9.rules \
+  && sudo rm -f /etc/udev/rules.d/99-akko-verge-s9.rules \
   && sudo udevadm control --reload-rules && sudo udevadm trigger
 ```
 

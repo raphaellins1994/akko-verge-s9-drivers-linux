@@ -12,7 +12,7 @@ RUNTIME_VER="${RUNTIME_VER:-50}"
 ARCH="$(uname -m)"
 BUILD_DIR="${ROOT_DIR}/build/flatpak-build"
 REPO_DIR="${ROOT_DIR}/build/flatpak-repo"
-BUNDLE_OUT="${ROOT_DIR}/build/akko-verge-s9-studio-1.0.0-${ARCH}.flatpak"
+BUNDLE_OUT="${ROOT_DIR}/build/akko-verge-s9-studio-1.0.1-${ARCH}.flatpak"
 
 echo "==> Building Akko Verge S9 Studio Flatpak (${APP_ID}, GNOME ${RUNTIME_VER}, ${ARCH})"
 
@@ -46,7 +46,7 @@ install -Dm755 "${ROOT_DIR}/scripts/akko-s9-cli" "${FILES_DIR}/bin/akko-s9-cli"
 install -Dm644 "${ROOT_DIR}/data/${APP_ID}.desktop" "${FILES_DIR}/share/applications/${APP_ID}.desktop"
 install -Dm644 "${ROOT_DIR}/data/${APP_ID}.metainfo.xml" "${FILES_DIR}/share/metainfo/${APP_ID}.metainfo.xml"
 install -Dm644 "${ROOT_DIR}/data/icons/${APP_ID}.svg" "${FILES_DIR}/share/icons/hicolor/scalable/apps/${APP_ID}.svg"
-install -Dm644 "${ROOT_DIR}/data/99-akko-verge-s9.rules" "${FILES_DIR}/share/akko-verge-s9/99-akko-verge-s9.rules"
+install -Dm644 "${ROOT_DIR}/data/60-akko-verge-s9.rules" "${FILES_DIR}/share/akko-verge-s9/60-akko-verge-s9.rules"
 
 # 4. Finish build with sandbox permissions
 flatpak build-finish "${BUILD_DIR}" \

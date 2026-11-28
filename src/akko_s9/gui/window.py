@@ -28,9 +28,9 @@ from .style import APP_CSS
 from .surround_widget import SurroundStageWidget
 
 UDEV_ONE_LINER = (
-    'echo \'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="36eb", ATTRS{idProduct}=="1087", MODE="0660", TAG+="uaccess"\n'
-    'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="36eb", ATTRS{idProduct}=="0087", MODE="0660", TAG+="uaccess"\' '
-    "| sudo tee /etc/udev/rules.d/99-akko-verge-s9.rules && sudo udevadm control --reload-rules && sudo udevadm trigger"
+    'printf \'KERNEL=="hidraw*", ATTRS{idVendor}=="36eb", ATTRS{idProduct}=="1087", MODE="0666", TAG+="uaccess"\\n'
+    'KERNEL=="hidraw*", ATTRS{idVendor}=="36eb", ATTRS{idProduct}=="0087", MODE="0666", TAG+="uaccess"\\n\' '
+    "| sudo tee /etc/udev/rules.d/60-akko-verge-s9.rules && sudo rm -f /etc/udev/rules.d/99-akko-verge-s9.rules && sudo udevadm control --reload-rules && sudo udevadm trigger"
 )
 
 
