@@ -204,7 +204,7 @@ class AkkoMainWindow(Adw.ApplicationWindow):
             pid = self._nav_ids[idx]
             self._stack.set_visible_child_name(pid)
             titles = {
-                "device": "Device Information & Hardware",
+                "device": "Device Information",
                 "headphones": "Headphones & Equalizer",
                 "surround": "7.1 Virtual Surround Sound",
                 "microphone": "Microphone & Voice Modulation",
@@ -217,7 +217,7 @@ class AkkoMainWindow(Adw.ApplicationWindow):
     def _build_content(self) -> None:
         content_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         header = Adw.HeaderBar()
-        self._content_title = Adw.WindowTitle(title="Device Information & Hardware", subtitle="Akko Verge S9 / S9 Ultra")
+        self._content_title = Adw.WindowTitle(title="Device Information", subtitle="Akko Verge S9 / S9 Ultra")
         header.set_title_widget(self._content_title)
         content_box.append(header)
 
@@ -354,44 +354,6 @@ class AkkoMainWindow(Adw.ApplicationWindow):
             info_grp.add(r)
             self._info_rows[key] = r
         page.append(info_grp)
-
-        # Hardware Settings Group
-        hw_grp = Adw.PreferencesGroup(title="Onboard Headset Hardware Settings", description="Synced directly to headset flash memory over USB HID")
-
-        self._hw_sleep_row = Adw.ComboRow(
-            title="Auto-Shutdown Sleep Duration",
-            subtitle="Power saving timer synced directly to the headset",
-            model=Gtk.StringList.new(["30 minutes", "1 hour (60 min)", "2 hours (120 min)", "3 hours (180 min)"]),
-        )
-        self._hw_sleep_row.connect("notify::selected", self._on_sleep_changed)
-        hw_grp.add(self._hw_sleep_row)
-
-        self._hw_71_row = Adw.SwitchRow(
-            title="Hardware 7.1 Surround Mode",
-            subtitle="Toggle onboard headset DSP 7.1 mode (HID 0x34)",
-        )
-        self._hw_71_row.connect("notify::active", self._on_hw_71_toggled)
-        hw_grp.add(self._hw_71_row)
-
-        self._hw_sfx_row = Adw.ComboRow(
-            title="Hardware Sound Effect Mode",
-            subtitle="Onboard headset audio profile (HID 0x36)",
-            model=Gtk.StringList.new(["Standard (0)", "Gaming (1)", "Music (2)", "Movie (3)"]),
-        )
-        self._hw_sfx_row.connect("notify::selected", self._on_hw_sfx_changed)
-        hw_grp.add(self._hw_sfx_row)
-
-        sync_eq_row = Adw.ActionRow(
-            title="Sync Current 10-Band EQ to Headset Hardware",
-            subtitle="Write the active Graphic EQ curve directly into headset onboard memory (HID 0x30)",
-        )
-        sync_btn = Gtk.Button(label="Write to Headset")
-        sync_btn.set_valign(Gtk.Align.CENTER)
-        sync_btn.connect("clicked", self._on_push_hw_eq)
-        sync_eq_row.add_suffix(sync_btn)
-        hw_grp.add(sync_eq_row)
-
-        page.append(hw_grp)
         return page
 
     # ==================== PAGE 2: HEADPHONES & EQ ====================
@@ -823,14 +785,11 @@ class AkkoMainWindow(Adw.ApplicationWindow):
             for k, btn in self._variant_btns.items():
                 btn.set_active(k == var)
 
-            # Hardware controls
+            # Hardware controls (on Settings & 7.1 Surround pages)
             sleep_min = int(hw.get("sleep_minutes", 30))
             sleep_idx = SLEEP_OPTIONS_MINUTES.index(sleep_min) if sleep_min in SLEEP_OPTIONS_MINUTES else 0
-            self._hw_sleep_row.set_selected(sleep_idx)
             self._set_sleep_row.set_selected(sleep_idx)
-            self._hw_71_row.set_active(bool(hw.get("mode_7_1", False)))
             self._sur_hw_sw.set_active(bool(hw.get("mode_7_1", False)))
-            self._hw_sfx_row.set_selected(max(0, min(3, int(hw.get("sound_effect_mode", 0)))))
 
             # Output
             self._out_dsp_switch.set_active(bool(out.get("dsp_enabled", True)))
@@ -984,11 +943,8 @@ class AkkoMainWindow(Adw.ApplicationWindow):
             try:
                 if st.sleep_minutes in SLEEP_OPTIONS_MINUTES:
                     idx = SLEEP_OPTIONS_MINUTES.index(st.sleep_minutes)
-                    self._hw_sleep_row.set_selected(idx)
                     self._set_sleep_row.set_selected(idx)
-                self._hw_71_row.set_active(st.mode_7_1)
                 self._sur_hw_sw.set_active(st.mode_7_1)
-                self._hw_sfx_row.set_selected(max(0, min(3, st.sound_effect_mode)))
                 self._surround_stage.set_active(
                     st.mode_7_1 or bool(self.config.data["surround"].get("virtual_enabled", False))
                 )
@@ -1072,15 +1028,12 @@ class AkkoMainWindow(Adw.ApplicationWindow):
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def _on_sleep_changed(self, row: Adw.ComboRow, _pspec: Any) -> None:
+    def _on_sleep_changed_from_settings(self, row: Adw.ComboRow, _pspec: Any) -> None:
         if self._syncing_ui:
             return
         idx = row.get_selected()
         if 0 <= idx < len(SLEEP_OPTIONS_MINUTES):
             mins = SLEEP_OPTIONS_MINUTES[idx]
-            self._syncing_ui = True
-            self._set_sleep_row.set_selected(idx)
-            self._syncing_ui = False
             self.config.data["hardware"]["sleep_minutes"] = mins
             self.config.save()
             self._run_hid_async(
@@ -1089,18 +1042,10 @@ class AkkoMainWindow(Adw.ApplicationWindow):
                 "Failed to write sleep duration to headset",
             )
 
-    def _on_sleep_changed_from_settings(self, row: Adw.ComboRow, _pspec: Any) -> None:
-        if self._syncing_ui:
-            return
-        self._hw_sleep_row.set_selected(row.get_selected())
-
-    def _on_hw_71_toggled(self, row: Adw.SwitchRow, _pspec: Any) -> None:
+    def _on_sur_hw_toggled(self, row: Adw.SwitchRow, _pspec: Any) -> None:
         if self._syncing_ui:
             return
         en = row.get_active()
-        self._syncing_ui = True
-        self._sur_hw_sw.set_active(en)
-        self._syncing_ui = False
         self.config.data["hardware"]["mode_7_1"] = en
         self.config.save()
         self._surround_stage.set_active(en or self._sur_virt_sw.get_active())
@@ -1108,31 +1053,6 @@ class AkkoMainWindow(Adw.ApplicationWindow):
             lambda: self.hid.set_7_1_mode(en),
             f"Hardware 7.1 Surround {'enabled' if en else 'disabled'}",
             "Failed to toggle hardware 7.1 mode",
-        )
-
-    def _on_sur_hw_toggled(self, row: Adw.SwitchRow, _pspec: Any) -> None:
-        if self._syncing_ui:
-            return
-        self._hw_71_row.set_active(row.get_active())
-
-    def _on_hw_sfx_changed(self, row: Adw.ComboRow, _pspec: Any) -> None:
-        if self._syncing_ui:
-            return
-        mode = int(row.get_selected())
-        self.config.data["hardware"]["sound_effect_mode"] = mode
-        self.config.save()
-        self._run_hid_async(
-            lambda: self.hid.set_sound_effect_mode(mode),
-            f"Hardware Sound Effect Mode set to {mode}",
-            "Failed to set hardware sound mode",
-        )
-
-    def _on_push_hw_eq(self, _btn: Gtk.Button) -> None:
-        bands = [int(round(v)) for v in self.config.data["output"]["eq_bands"]]
-        self._run_hid_async(
-            lambda: self.hid.set_hardware_eq(bands),
-            "10-band EQ written to headset hardware!",
-            "Failed to write hardware EQ",
         )
 
     # -------------------- OUTPUT DSP HANDLERS --------------------
@@ -1283,7 +1203,7 @@ class AkkoMainWindow(Adw.ApplicationWindow):
         sur["balance"] = round(self._bal_scale.get_value(), 0)
         self._sur_int_lbl.set_text(f"{sur['intensity']:.0f}%")
         self._update_balance_label(sur["balance"])
-        self._surround_stage.set_active(sur["virtual_enabled"] or self._hw_71_row.get_active())
+        self._surround_stage.set_active(sur["virtual_enabled"] or self._sur_hw_sw.get_active())
         self.config.save()
         self.dsp.apply_output_config(self.config.data)
 
