@@ -181,7 +181,7 @@ class AkkoHeadsetDriver:
                 self._fd = None
                 return False, f"Failed to open {device.hidraw_path}: {exc}"
 
-            self._initialized = self._handshake()
+            self._initialized = True
             return True, "Connected"
 
     def close(self) -> None:
@@ -212,51 +212,75 @@ class AkkoHeadsetDriver:
         expected_cmd: int,
         expected_sub: int = 0x01,
         retries: int = 5,
-        timeout_s: float = 0.08,
+        timeout_s: float = 0.15,
+        write_once: bool = False,
+        pre_delay_s: float = 0.01,
     ) -> Optional[protocol.ParsedResponse]:
         with self._lock:
             if self._fd is None:
+                ok, _ = self.open()
+                if not ok or self._fd is None:
+                    return None
+
+            if write_once:
+                # Matches AKKO-Audio Set7_1Mode/SetSoundEffectMode: write once, then poll read up to N times
+                self._drain_input()
+                if pre_delay_s > 0:
+                    time.sleep(pre_delay_s)
+                try:
+                    written = os.write(self._fd, packet)
+                    if written <= 0:
+                        return None
+                except OSError:
+                    self.close()
+                    return None
+
+                for _ in range(max(1, retries)):
+                    deadline = time.monotonic() + timeout_s
+                    while time.monotonic() < deadline:
+                        rem = max(0.01, deadline - time.monotonic())
+                        r, _, _ = select.select([self._fd], [], [], rem)
+                        if not r:
+                            break
+                        try:
+                            raw = os.read(self._fd, protocol.PACKET_SIZE)
+                        except OSError:
+                            self.close()
+                            return None
+                        parsed = protocol.parse_response(raw, expected_cmd=expected_cmd, expected_sub=expected_sub)
+                        if parsed is not None:
+                            return parsed
+                    time.sleep(0.01)
                 return None
 
             for _ in range(retries):
                 self._drain_input()
-                time.sleep(0.01)
+                if pre_delay_s > 0:
+                    time.sleep(pre_delay_s)
                 try:
                     written = os.write(self._fd, packet)
                     if written <= 0:
                         continue
                 except OSError:
+                    self.close()
                     return None
 
                 deadline = time.monotonic() + timeout_s
                 while time.monotonic() < deadline:
-                    rem = max(0.005, deadline - time.monotonic())
+                    rem = max(0.01, deadline - time.monotonic())
                     r, _, _ = select.select([self._fd], [], [], rem)
                     if not r:
                         break
                     try:
                         raw = os.read(self._fd, protocol.PACKET_SIZE)
                     except OSError:
+                        self.close()
                         return None
                     parsed = protocol.parse_response(raw, expected_cmd=expected_cmd, expected_sub=expected_sub)
                     if parsed is not None:
                         return parsed
                 time.sleep(0.01)
             return None
-
-    def _handshake(self) -> bool:
-        """Perform the GTAI controller init handshake (0x01 + 0x11)."""
-        pkt1, pkt2 = protocol.build_init_packets()
-        resp = self._transfer(pkt1, expected_cmd=protocol.Command.INIT_HANDSHAKE, expected_sub=0x00, retries=3)
-        if resp is not None and resp.ok:
-            try:
-                if self._fd is not None:
-                    os.write(self._fd, pkt2)
-                    time.sleep(0.015)
-            except OSError:
-                pass
-            return True
-        return False
 
     def get_connection_state(self) -> Optional[bool]:
         resp = self._transfer(protocol.build_get_connection_state(), protocol.Command.GET_CONNECTION_STATE)
@@ -304,7 +328,13 @@ class AkkoHeadsetDriver:
         return protocol.parse_sleep_duration(resp)
 
     def set_sleep_duration(self, minutes: int) -> bool:
-        resp = self._transfer(protocol.build_set_sleep_duration(minutes), protocol.Command.SET_SLEEP_DURATION)
+        resp = self._transfer(
+            protocol.build_set_sleep_duration(minutes),
+            protocol.Command.SET_SLEEP_DURATION,
+            retries=10,
+            timeout_s=0.20,
+            write_once=True,
+        )
         return resp is not None and resp.ok
 
     def get_7_1_mode(self) -> Optional[bool]:
@@ -314,7 +344,14 @@ class AkkoHeadsetDriver:
         return resp.payload[0] == 1
 
     def set_7_1_mode(self, enabled: bool) -> bool:
-        resp = self._transfer(protocol.build_set_7_1_mode(enabled), protocol.Command.SET_7_1_MODE)
+        resp = self._transfer(
+            protocol.build_set_7_1_mode(enabled),
+            protocol.Command.SET_7_1_MODE,
+            retries=10,
+            timeout_s=0.20,
+            write_once=True,
+            pre_delay_s=0.05,
+        )
         return resp is not None and resp.ok
 
     def get_sound_effect_mode(self) -> Optional[int]:
@@ -324,7 +361,14 @@ class AkkoHeadsetDriver:
         return int(resp.payload[0])
 
     def set_sound_effect_mode(self, mode: int) -> bool:
-        resp = self._transfer(protocol.build_set_sound_effect_mode(mode), protocol.Command.SET_SOUND_EFFECT_MODE)
+        resp = self._transfer(
+            protocol.build_set_sound_effect_mode(mode),
+            protocol.Command.SET_SOUND_EFFECT_MODE,
+            retries=10,
+            timeout_s=0.20,
+            write_once=True,
+            pre_delay_s=0.05,
+        )
         return resp is not None and resp.ok
 
     def get_hardware_eq(self) -> Optional[list[int]]:
@@ -335,7 +379,13 @@ class AkkoHeadsetDriver:
 
     def set_hardware_eq(self, gains_db: list[int | float]) -> bool:
         pkt = protocol.build_set_hardware_eq(gains_db)
-        resp = self._transfer(pkt, protocol.Command.SET_HARDWARE_EQ)
+        resp = self._transfer(
+            pkt,
+            protocol.Command.SET_HARDWARE_EQ,
+            retries=10,
+            timeout_s=0.20,
+            write_once=True,
+        )
         return resp is not None and resp.ok
 
     def poll_status(self) -> HeadsetStatus:

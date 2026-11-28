@@ -33,12 +33,14 @@ SLEEP_OPTIONS_MINUTES = [30, 60, 120, 180]
 
 class Command(IntEnum):
     """HID command IDs for the GTAI Akko S9 controller."""
-    INIT_HANDSHAKE = 0x01
+    # Note: 0x01/0x11/0x02 are firmware update / mass-storage bootloader commands.
+    # Never send them during normal headset operation!
+    DFU_PREPARE = 0x01
     ENTER_DFU = 0x02
     AUTH_CHALLENGE = 0x03
     SET_PAIR_ADDR = 0x04
     GET_CONNECTION_STATE = 0x10
-    INIT_COMMIT = 0x11
+    DFU_REBOOT_MASS_STORAGE = 0x11
     GET_BATTERY = 0x12
     GET_RF_QOS = 0x13
     SET_RF_QOS = 0x14
@@ -101,14 +103,6 @@ def verify_packet_crc(pkt: bytes | bytearray) -> bool:
     expected = crc16_akko(pkt[: PACKET_SIZE - 2])
     actual = (pkt[PACKET_SIZE - 2] << 8) | pkt[PACKET_SIZE - 1]
     return expected == actual
-
-
-def build_init_packets() -> tuple[bytes, bytes]:
-    """Build the two-stage handshake packets (cmd 0x01, then cmd 0x11)."""
-    return (
-        build_packet(Command.INIT_HANDSHAKE, sub=0x00),
-        build_packet(Command.INIT_COMMIT, sub=0x00),
-    )
 
 
 def build_get_connection_state() -> bytes:

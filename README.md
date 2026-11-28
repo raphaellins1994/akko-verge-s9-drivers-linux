@@ -122,7 +122,7 @@ All commands use **USB HID Interface 3**, **Report ID `0x02`**, **64-byte Interr
 
 | Command | Sub | Direction | Payload Format |
 | :--- | :--- | :--- | :--- |
-| `0x01` / `0x11` | `0x00` | Init | Two-stage controller handshake |
+| `0x01` / `0x11` | `0x00` | DFU | Firmware update / Mass-Storage bootloader mode *(do not send during normal operation)* |
 | `0x10` | `0x01` | Get | Headset wireless connection state (`resp[4]`) |
 | `0x12` | `0x01` | Get | Battery percentage `0..100` (`resp[4]`) |
 | `0x13` | `0x01` | Get | RF QoS telemetry (`resp[4..15]`) |
